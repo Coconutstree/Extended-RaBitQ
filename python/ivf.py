@@ -3,7 +3,7 @@ import os
 from utils.io import read_fvecs, write_fvecs, write_ivecs, read_fbin
 
 SOURCE = "./data/"
-DATASET = "openai1536"
+DATASET = "dbpedia_openai1536"
 K = 4096
 
 if __name__ == "__main__":

@@ -31,12 +31,20 @@ int main(int argc, char* argv[]) {
     char gt_file[500];
     char ivf_file[500];
     char result_file[500];
+    char log_file[500];
 
     sprintf(data_file, "../data/%s/%s_base.fvecs", DATASET, DATASET);
     sprintf(query_file, "../data/%s/%s_query.fvecs", DATASET, DATASET);
     sprintf(gt_file, "../data/%s/%s_groundtruth.ivecs", DATASET, DATASET);
     sprintf(ivf_file, "../data/%s/ivf_exhaf%d.index", DATASET, B);
     sprintf(result_file, "../results/exrabitq/%s_exhaf%d.csv", DATASET, B);
+    sprintf(
+        log_file,
+        "../build/test_exrabitq_%s_nlist_%zu_%dbit_内存评估为索引文件大小.log",
+        DATASET,
+        static_cast<size_t>(0),
+        B
+    );
 
     FloatRowMat data;
     FloatRowMat query;
@@ -57,6 +65,13 @@ int main(int argc, char* argv[]) {
 
     IVF ivf;
     ivf.load(ivf_file);
+    sprintf(
+        log_file,
+        "../build/test_exrabitq_%s_nlist_%zu_%dbit_内存评估为索引文件大小.log",
+        DATASET,
+        ivf.k(),
+        B
+    );
 
     std::vector<size_t> all_nprobes;
     all_nprobes.push_back(5);
@@ -136,17 +151,52 @@ int main(int argc, char* argv[]) {
     std::ofstream csv_data(result_file, std::ios::out);
     csv_data << "nprobe,QPS,recall,ratio" << std::endl;
 
+    std::ofstream log_data(log_file, std::ios::out);
+    size_t index_bytes = get_filesize(ivf_file);
+    double index_mb = static_cast<double>(index_bytes) / 1000000.0;
+    log_data << "Run config:\n";
+    log_data << "  dataset=" << DATASET << '\n';
+    log_data << "  base_count=" << N << '\n';
+    log_data << "  query_count=" << NQ << '\n';
+    log_data << "  dimension=" << DIM << '\n';
+    log_data << "  nlist=" << ivf.k() << '\n';
+    log_data << "  topk=" << TOPK << '\n';
+    log_data << "  quantizer=" << B << "-bit Extended-RaBitQ\n";
+    log_data << "  base_path=" << data_file << '\n';
+    log_data << "  query_path=" << query_file << '\n';
+    log_data << "  gt_path=" << gt_file << '\n';
+    log_data << "  index_path=" << ivf_file << '\n';
+    log_data << "Index storage size: " << index_mb << " MB"
+             << " (index=" << index_mb << " MB, auxiliary=0 MB, total_bytes="
+             << index_bytes << ")\n";
+    log_data << "Parsing gt:\n";
+    log_data << NQ << '\n';
+    log_data << "Loaded gt\n";
+
     for (size_t i = 0; i < length; ++i) {
         size_t nprobe = nprobes[i];
         float qps = avg_qps[i];
         float recall = avg_recall[i];
         float ratio = avg_ratio[i];
+        float us_per_query = 1e6 / qps;
 
         csv_data << nprobe << ',';
         csv_data << qps << ',';
         csv_data << recall << ',';
         csv_data << ratio << '\n';
+
+        log_data << nprobe << '\t';
+        log_data << recall << '\t';
+        log_data << us_per_query << " us\t";
+        log_data << "exrabitq_search_us_per_query=" << us_per_query << '\t';
+        log_data << "total_us_per_query=" << us_per_query << '\t';
+        log_data << "QPS=" << qps << '\t';
+        log_data << "ratio=" << ratio << '\n';
     }
+    log_data << "Index storage size: " << index_mb << " MB"
+             << " (index=" << index_mb << " MB, auxiliary=0 MB, total_bytes="
+             << index_bytes << ")\n";
+    log_data.close();
     csv_data.close();
 
     return 0;

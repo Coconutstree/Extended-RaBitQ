@@ -155,7 +155,7 @@ FORCE_INLINE float IP32_fxu4(
     __m128i mask = _mm_set1_epi8(0b1111);
     __m512 sum = _mm512_setzero_ps();
     for (size_t i = 0; i < D; i += 32) {
-        __m128i a8 = _mm_load_epi32(&y[i / 2]);
+        __m128i a8 = _mm_load_si128((const __m128i*)&y[i / 2]);
         __m128i b8 = a8;
         __m512 x1 = _mm512_load_ps(&x[i]);
         __m512 x2 = _mm512_load_ps(&x[i + 16]);
@@ -179,7 +179,7 @@ FORCE_INLINE float IP_fxu4(
     __m512 sum = _mm512_setzero_ps();
     size_t num32 = D - (D & 0x1F);
     for (size_t i = 0; i < num32; i += 32) {
-        __m128i a8 = _mm_loadu_epi32(&y[i / 2]);
+        __m128i a8 = _mm_loadu_si128((const __m128i*)&y[i / 2]);
         __m128i b8 = a8;
         __m512 x1 = _mm512_loadu_ps(&x[i]);
         __m512 x2 = _mm512_loadu_ps(&x[i + 16]);
@@ -505,7 +505,7 @@ FORCE_INLINE float IP_fxi32(
     __m512 sum = _mm512_setzero_ps();
     for (size_t i = 0; i < num16; i += 16) {
         __m512 xx = _mm512_loadu_ps(&x[i]);
-        __m512 yy = _mm512_cvtepi32_ps(_mm512_loadu_epi32(&y[i]));
+        __m512 yy = _mm512_cvtepi32_ps(_mm512_loadu_si512((const void*)&y[i]));
         sum = _mm512_fmadd_ps(xx, yy, sum);
     }
     result = _mm512_reduce_add_ps(sum);
@@ -657,13 +657,13 @@ inline void scalar_quantize16(
 
         __m512i c32 = _mm512_cvttps_epi32(q);
         if (Bits == 32) {
-            _mm512_storeu_epi32(&result[i], c32);
+            _mm512_storeu_si512((void*)&result[i], c32);
         } else if (Bits == 16) {
             __m256i c16 = _mm512_cvtepi32_epi16(c32);
-            _mm256_storeu_epi32(&result[i], c16);
+            _mm256_storeu_si256((__m256i*)&result[i], c16);
         } else if (Bits == 8) {
             __m128i c8 = _mm256_cvtepi16_epi8(_mm512_cvtepi32_epi16(c32));
-            _mm_storeu_epi32(&result[i], c8);
+            _mm_storeu_si128((__m128i*)&result[i], c8);
         } else {
             std::cerr << "Bad scalar quantization parameters\n";
             abort();

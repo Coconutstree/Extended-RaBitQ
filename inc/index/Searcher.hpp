@@ -162,12 +162,12 @@ inline void Searcher::pack_LUT() {
         lut_t += 16;
         byte_q += 4;
 
-        __m512i total = _mm512_load_epi32(&LUT_total[i]);
+        __m512i total = _mm512_load_si512((const void*)&LUT_total[i]);
         __m512i upper16 = _mm512_srli_epi16(total, 8);
         __m256i upper8 = _mm512_cvtepi16_epi8(upper16);
-        _mm256_store_epi32(&LUT_upper[i], upper8);
+        _mm256_store_si256((__m256i*)&LUT_upper[i], upper8);
         __m256i lower8 = _mm512_cvtepi16_epi8(total);
-        _mm256_store_epi32(&LUT_lower[i], lower8);
+        _mm256_store_si256((__m256i*)&LUT_lower[i], lower8);
     }
 }
 
@@ -200,8 +200,8 @@ FORCE_INLINE void Searcher::scan_one_block(
         __m512 xbvl = _mm512_mul_ps(_mm512_load_ps(&factor_sumxb[j]), vl_simd);
 
         __m512 resf = _mm512_cvtepi32_ps(_mm512_add_epi32(
-            _mm512_slli_epi32(_mm512_load_epi32(&result_upper[j]), 8),
-            _mm512_load_epi32(&result_lower[j])
+            _mm512_slli_epi32(_mm512_load_si512((const void*)&result_upper[j]), 8),
+            _mm512_load_si512((const void*)&result_lower[j])
         ));
         __m512 ip = _mm512_add_ps(_mm512_mul_ps(resf, width_simd), xbvl);
 

@@ -171,7 +171,7 @@ inline void HASearcher::pack_high_acc_LUT() {
         uint8_t* fill_hi = fill_lo + B_regi / B_byte;
 
         /* shift all the elements in LUT such that they become unsigned integer */
-        __m512i lut = _mm512_load_epi32(LUT);
+        __m512i lut = _mm512_load_si512((const void*)LUT);
         __m512i tmp = _mm512_sub_epi32(lut, _mm512_set1_epi32(v_min));
         __m128i lo = _mm512_cvtepi32_epi8(tmp);
         __m128i hi = _mm512_cvtepi32_epi8(_mm512_srli_epi32(tmp, 8));
