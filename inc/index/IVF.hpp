@@ -83,6 +83,12 @@ class IVF {
 
     void search(const float*, const float*, size_t, size_t, PID*) const;
 
+    void export_base_total_codes(
+        const float*, const float*, const PID*, const char*, size_t
+    ) const;
+
+    void export_query_total_codes(const float*, const float*, const char*, size_t) const;
+
     size_t padded_dim() { return this->D; }
 
     Rotator& rotator() { return this->Rota; }
@@ -321,4 +327,93 @@ void IVF::search(
     }
 
     KNNs.copy_results(results);
+}
+
+void IVF::export_base_total_codes(
+    const float* data,
+    const float* centroids,
+    const PID* cluster_ids,
+    const char* output_file,
+    size_t limit
+) const {
+    assert(EX_BITS == 3);
+    size_t output_n = std::min(limit, N);
+    std::ofstream output(output_file, std::ios::binary);
+    uint32_t rows = static_cast<uint32_t>(output_n);
+    uint32_t cols = static_cast<uint32_t>(D);
+    output.write((char*)&rows, sizeof(uint32_t));
+    output.write((char*)&cols, sizeof(uint32_t));
+
+    std::vector<std::vector<PID>> id_lists(K);
+    for (PID id = 0; id < output_n; ++id) {
+        PID cid = cluster_ids[id];
+        assert(cid < K);
+        id_lists[cid].push_back(id);
+    }
+
+    std::vector<uint8_t> all_codes(output_n * D);
+    for (size_t cid = 0; cid < K; ++cid) {
+        if (id_lists[cid].empty()) {
+            continue;
+        }
+        std::vector<uint8_t> cluster_codes(id_lists[cid].size() * D);
+        DQ.export_total_codes(
+            data,
+            centroids + cid * DIM,
+            id_lists[cid],
+            Rota,
+            cluster_codes.data()
+        );
+        for (size_t i = 0; i < id_lists[cid].size(); ++i) {
+            PID id = id_lists[cid][i];
+            std::memcpy(
+                all_codes.data() + static_cast<size_t>(id) * D,
+                cluster_codes.data() + i * D,
+                sizeof(uint8_t) * D
+            );
+        }
+    }
+
+    output.write((char*)all_codes.data(), sizeof(uint8_t) * all_codes.size());
+    output.close();
+}
+
+void IVF::export_query_total_codes(
+    const float* query,
+    const float* raw_centroids,
+    const char* output_file,
+    size_t nq
+) const {
+    assert(EX_BITS == 3);
+    std::ofstream output(output_file, std::ios::binary);
+    uint32_t rows = static_cast<uint32_t>(nq);
+    uint32_t cols = static_cast<uint32_t>(D);
+    output.write((char*)&rows, sizeof(uint32_t));
+    output.write((char*)&cols, sizeof(uint32_t));
+
+    FloatRowMat padded_query(nq, D);
+    padded_query.setZero();
+    FloatRowMat rotated_query(nq, D);
+    for (size_t i = 0; i < nq; ++i) {
+        std::memcpy(&padded_query(i, 0), query + i * DIM, sizeof(float) * DIM);
+    }
+    Rota.rotate(padded_query, rotated_query);
+
+    std::vector<uint8_t> all_codes(nq * D);
+    std::vector<Candidate> nearest(1);
+    std::vector<PID> single_id(1, 0);
+    for (size_t i = 0; i < nq; ++i) {
+        initer->centroids_distances(&rotated_query(i, 0), 1, nearest);
+        PID cid = nearest[0].id;
+        DQ.export_total_codes(
+            query + i * DIM,
+            raw_centroids + cid * DIM,
+            single_id,
+            Rota,
+            all_codes.data() + i * D
+        );
+    }
+
+    output.write((char*)all_codes.data(), sizeof(uint8_t) * all_codes.size());
+    output.close();
 }

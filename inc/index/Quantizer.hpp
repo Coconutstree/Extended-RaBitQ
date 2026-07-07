@@ -96,6 +96,14 @@ class DataQuantizer {
     quantize(const float*, const float*, const std::vector<PID>&, const Rotator&, uint8_t*, uint8_t*, ExFactor*, float*)
         const;
 
+    void export_total_codes(
+        const float*,
+        const float*,
+        const std::vector<PID>&,
+        const Rotator&,
+        uint8_t*
+    ) const;
+
     /**
      * @brief Get pointer of factors for current block
      * Each block (stored in uint8_t*) contains the 1st bit of quantization code
@@ -486,6 +494,41 @@ void DataQuantizer::exrabitq_codes(
 
         store_compacted_code(tmp_code, long_code + i * long_code_length());
     }
+}
+
+void DataQuantizer::export_total_codes(
+    const float* data,
+    const float* centroid,
+    const std::vector<PID>& IDs,
+    const Rotator& rotator,
+    uint8_t* total_codes
+) const {
+    assert(EX_BITS == 3);
+    float* rotated_c = new float[D];
+    FloatRowMat XP_norm;
+    IntRowMat bin_XP;
+    data_transformation(data, centroid, IDs, rotator, rotated_c, XP_norm, bin_XP);
+
+    size_t num_points = IDs.size();
+    FloatRowMat abs_mat = XP_norm.array().abs();
+    uint8_t PORTABLE_ALIGN64 tmp_code[D];
+    const uint8_t low_mask = (1 << EX_BITS) - 1;
+
+    for (size_t i = 0; i < num_points; ++i) {
+        float ipnorm;
+        fast_quantize(&abs_mat(i, 0), tmp_code, ipnorm);
+        for (size_t j = 0; j < D; ++j) {
+            uint8_t remaining = tmp_code[j] & low_mask;
+            if (bin_XP(i, j) == 0) {
+                remaining = (~remaining) & low_mask;
+            }
+            total_codes[i * D + j] = static_cast<uint8_t>(
+                (static_cast<uint8_t>(bin_XP(i, j)) << EX_BITS) | remaining
+            );
+        }
+    }
+
+    delete[] rotated_c;
 }
 
 void DataQuantizer::store_compacted_code(uint8_t* o_raw, uint8_t* o_compact) const {
