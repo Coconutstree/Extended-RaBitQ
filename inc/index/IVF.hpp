@@ -87,7 +87,15 @@ class IVF {
 
     Rotator& rotator() { return this->Rota; }
 
+    const Rotator& rotator() const { return this->Rota; }
+
+    const DataQuantizer& quantizer() const { return this->DQ; }
+
     size_t k() const { return K; }
+
+    size_t dim() const { return DIM; }
+
+    PID nearest_cluster(const float*) const;
 };
 
 IVF::IVF(size_t n, size_t dim, size_t k, size_t b)
@@ -321,4 +329,10 @@ void IVF::search(
     }
 
     KNNs.copy_results(results);
+}
+
+PID IVF::nearest_cluster(const float* __restrict__ rotated_query) const {
+    std::vector<Candidate> centroid_dist(1);
+    this->initer->centroids_distances(rotated_query, 1, centroid_dist);
+    return centroid_dist[0].id;
 }
